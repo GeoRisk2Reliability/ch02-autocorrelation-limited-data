@@ -1,4 +1,4 @@
-﻿"""Section 2.4.4 - resampling method applied to CPT data from Adelaide.
+"""Section 2.4.4 - resampling method applied to CPT data from Adelaide.
 
 The CPT data are published by Jaksa (2017), https://doi.org/10.4225/55/59ba10ee71ad7
 (licence CC BY 4.0).  Download the soundings Cd1.txt ... Cd51.txt into one folder
@@ -37,7 +37,6 @@ CPT_FOLDER = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__fil
                                            "chapters", "chapter 2_limited data", "cpt_data_jaksa"))
 X_SOUNDINGS = [0.5, 3.5, 10.5, 13.5, 20.5, 23.5]        # soundings 2, 8, 22, 28, 42, 48
 Z_TARGETS = 0.295 + np.array([1.4, 1.8, 2.2, 2.6, 3.0, 3.4, 3.8, 4.2])   # m; nearest reading is used
-Q_POINT = 0.5   # calibrated point-estimate quantile; [to be set from --calibrate]
 
 
 def load_points(folder):
@@ -57,9 +56,7 @@ def main(folder, quick, jobs, calibrate=False):
 
     # Steps 2-6 as calibrated in the original study (Section 2.4.4): input lx = 1.5 m
     # and lz = 1.0 m, RP = 50 %, NCL with a 95 % coverage percentage = 83 %.
-    # Q_POINT is the calibrated quantile level for the corrected point estimate
-    # (median quantile of the true lx among the valid estimates, at RP = 50 %).
-    rp, ncl, q_point = 0.50, 0.83, Q_POINT
+    rp, ncl = 0.50, 0.83
     if calibrate:
         cache = os.path.join(OUT, "cpt_calibration%s.pkl" % tag)
         if os.path.exists(cache):
@@ -71,23 +68,21 @@ def main(folder, quick, jobs, calibrate=False):
                                        seed=2, n_jobs=jobs)
             pickle.dump(cal, open(cache, "wb"))
         print("\nSteps 2-6 - calibration (input lx = 1.5 m, lz = 1.0 m)\n" + cal.table())
-        q_point = float(cal.point_quantile[list(cal.rps).index(rp)])
-        print("quantile level for the point estimate at RP = 50%%: %.3f" % q_point)
     else:
-        print("\nSteps 2-6 - calibrated values: RP = 50%%, NCL = 83%%, point-estimate quantile = %.2f"
-              % q_point)
+        print("\nSteps 2-6 - calibrated values: RP = 50%, NCL = 83%")
 
     # Step 4: resampling of the real data with the calibrated RP and NCL
     # NOTE - the result changes a little from run to run.  Each run draws
-    # different random subsets, so the most probable value (MPV) and the CI
-    # vary from one run (seed) to another: with 500 resamples of these data
-    # the MPV varies by about +-0.2 m (2.8-3.2 m), with 4000 resamples by
-    # about +-0.1 m (2.97-3.13 m); see conv2_4_4_resampling.py.  The book
-    # quotes the converged result: 4000 resamples, seed 15 (the seed closest
-    # to the average of five seeds).  Change the seed to see the variation.
+    # different random subsets, so the point estimate (median) and the CI
+    # vary from one run (seed) to another: over five seeds the median spans
+    # 2.25-2.35 m with 500 resamples and 2.22-2.37 m with 4000 resamples, while
+    # the CI bounds settle only with several thousand resamples; see
+    # conv2_4_4_resampling.py.  The book quotes 4000 resamples with seed 14
+    # (the seed whose median is closest to the average of five seeds, 2.30 m).
+    # Change the seed to see the variation.
     n_final = 200 if quick else 4000
-    fits = resample_fits(x, z, qc, rp, n_final, seed=15, n_jobs=jobs)
-    est = ResamplingEstimate(fits["lx"], fits["valid_lx"], ncl, "lx", point_quantile=q_point)
+    fits = resample_fits(x, z, qc, rp, n_final, seed=14, n_jobs=jobs)
+    est = ResamplingEstimate(fits["lx"], fits["valid_lx"], ncl, "lx")    # point estimate = est.median
     print("\nStep 4 - " + est.summary())
     pickle.dump({"fits": fits, "estimate": est}, open(os.path.join(OUT, "cpt_resampling%s.pkl" % tag), "wb"))
 
@@ -117,9 +112,9 @@ def figure_2_10(cpt, x, z, fits, est):
     histogram(ax, v, np.linspace(0, max(8, np.percentile(v, 99)), 25), 0, stats=False)
     for b in est.ci:
         ax.axvline(b, color=COLORS[1], lw=1, ls="--")
-    ax.axvline(est.mpv, color="#0b0b0b", lw=1.2)
+    ax.axvline(est.median, color="#0b0b0b", lw=1.2)
     ax.set_xlabel("Valid $l_x$ from resampled data (m)")
-    ax.set_title("(c) MPV %.2f m, CI [%.2f, %.2f]" % (est.mpv, *est.ci), loc="left", fontsize=9)
+    ax.set_title("(c) median %.2f m, CI [%.2f, %.2f]" % (est.median, *est.ci), loc="left", fontsize=9)
     fig.tight_layout()
     save(fig, os.path.join(OUT, "fig2_10_cpt_resampling.png"))
 

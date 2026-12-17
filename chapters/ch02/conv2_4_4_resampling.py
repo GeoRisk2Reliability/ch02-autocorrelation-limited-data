@@ -1,7 +1,7 @@
-﻿"""Section 2.4.4 - convergence of the resampling result with the number of resamples.
+"""Section 2.4.4 - convergence of the resampling result with the number of resamples.
 
 For several random seeds, draw up to 4000 random subsets (RP = 50 %) of the 48
-CPT points and compute the most probable value (MPV) and the CI (NCL = 83 %)
+CPT points and compute the point estimate (median of the valid estimates) and the CI (NCL = 83 %)
 of lx from the first 250, 500, 1000, 2000 and 4000 subsets.  Shows how the
 run-to-run (seed-to-seed) variation decreases as the number of resamples grows.
 
@@ -37,12 +37,12 @@ def main(folder, jobs):
         lx, valid = np.array(lx), np.array(valid)
         np.savez(cache, lx=lx, valid=valid)
 
-    res = np.zeros((len(SEEDS), len(SIZES), 4))     # MPV, lower, upper, share valid
+    res = np.zeros((len(SEEDS), len(SIZES), 4))     # median, lower, upper, share valid
     for i in range(len(SEEDS)):
         for j, n in enumerate(SIZES):
             e = ResamplingEstimate(lx[i, :n], valid[i, :n], NCL, "lx")
-            res[i, j] = e.mpv, e.ci[0], e.ci[1], e.n_valid / n
-    print("%6s | %-22s | %-22s | %-22s | %s" % ("n", "MPV mean (range)", "lower CI mean (range)",
+            res[i, j] = e.median, e.ci[0], e.ci[1], e.n_valid / n
+    print("%6s | %-22s | %-22s | %-22s | %s" % ("n", "median: mean (range)", "lower CI mean (range)",
                                                  "upper CI mean (range)", "valid"))
     for j, n in enumerate(SIZES):
         cols = ["%.2f (%.2f-%.2f)" % (res[:, j, k].mean(), res[:, j, k].min(), res[:, j, k].max())
@@ -64,8 +64,8 @@ def main(folder, jobs):
         ax.set_xticks(SIZES)
         ax.set_xticklabels([str(n) for n in SIZES])
         ax.set_xlabel("Number of resamples")
-    axes[0].set_ylabel("MPV of $l_x$ (m)")
-    axes[0].set_title("(a) Most probable value, 5 seeds", loc="left")
+    axes[0].set_ylabel("Median of the valid $l_x$ (m)")
+    axes[0].set_title("(a) Point estimate (median), 5 seeds", loc="left")
     axes[1].set_ylabel("CI bound of $l_x$ (m)")
     axes[1].set_title("(b) Lower (blue) and upper (orange) CI bounds", loc="left")
     fig.tight_layout()
