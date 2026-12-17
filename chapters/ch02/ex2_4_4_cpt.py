@@ -45,7 +45,7 @@ def load_points(folder):
     return cpt, x, z, qc
 
 
-def main(folder, quick, jobs, calibrate=False):
+def main(folder, quick, jobs, calibrate=False, lx_input=1.5):
     cpt, x, z, qc = load_points(folder)
     tag = "_quick" if quick else ""
     n_real, n_res = (100, 200) if quick else (500, 500)
@@ -58,16 +58,16 @@ def main(folder, quick, jobs, calibrate=False):
     # and lz = 1.0 m, RP = 50 %, NCL with a 95 % coverage percentage = 83 %.
     rp, ncl = 0.50, 0.83
     if calibrate:
-        cache = os.path.join(OUT, "cpt_calibration%s.pkl" % tag)
+        cache = os.path.join(OUT, "cpt_calibration_lx%.2f%s.pkl" % (lx_input, tag))
         if os.path.exists(cache):
             cal = pickle.load(open(cache, "rb"))
         else:
             cal = calibrate_resampling(x, z, mu=full.params["mu"], sigma=full.params["sigma"],
-                                       lx=1.5, lz=1.0, rps=(0.4, 0.5, 0.6, 0.7, 0.8), param="lx",
+                                       lx=lx_input, lz=1.0, rps=(0.4, 0.5, 0.6, 0.7, 0.8), param="lx",
                                        n_realisations=n_real, n_resample=n_res, rule="paper",
                                        seed=2, n_jobs=jobs)
             pickle.dump(cal, open(cache, "wb"))
-        print("\nSteps 2-6 - calibration (input lx = 1.5 m, lz = 1.0 m)\n" + cal.table())
+        print("\nSteps 2-6 - calibration (input lx = %.2f m, lz = 1.0 m)\n" % lx_input + cal.table())
     else:
         print("\nSteps 2-6 - calibrated values: RP = 50%, NCL = 83%")
 
@@ -83,7 +83,15 @@ def main(folder, quick, jobs, calibrate=False):
     n_final = 200 if quick else 4000
     fits = resample_fits(x, z, qc, rp, n_final, seed=14, n_jobs=jobs)
     est = ResamplingEstimate(fits["lx"], fits["valid_lx"], ncl, "lx")    # point estimate = est.median
-    print("\nStep 4 - " + est.summary())
+    print("\nStep 7 - " + est.summary())
+    # Step 8: the point estimate must agree with the input of the calibration.
+    # With input 1.5 m the median is 2.30 m, so the calibration is repeated with
+    # an input close to it (--calibrate --lx-input 2.33): it again gives RP = 50 %
+    # and NCL = 83 %, so this result stands (Section 2.4.4).
+    diff = abs(est.median - lx_input) / lx_input
+    print("Step 8 - point estimate %.2f m vs calibration input %.2f m (difference %.0f%%)%s"
+          % (est.median, lx_input, 100 * diff,
+             "" if diff <= 0.10 else " -> repeat the calibration with --lx-input %.2f" % est.median))
     pickle.dump({"fits": fits, "estimate": est}, open(os.path.join(OUT, "cpt_resampling%s.pkl" % tag), "wb"))
 
     figure_2_10(cpt, x, z, fits, est)
@@ -125,5 +133,7 @@ if __name__ == "__main__":
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--calibrate", action="store_true", help="re-run Steps 2-3 (about 1.5 h)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    ap.add_argument("--lx-input", type=float, default=1.5,
+                    help="input lx of the calibration (Step 2), 1.5 m first, then 2.33 m (Step 8)")
     a = ap.parse_args()
-    main(a.folder, a.quick, a.jobs, a.calibrate)
+    main(a.folder, a.quick, a.jobs, a.calibrate, a.lx_input)
