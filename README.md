@@ -1,6 +1,6 @@
 # Chapter 2 - Estimation of the Random Field Parameters of Soil Properties Using Limited Data
 
-Companion code for the book *Probabilistic Geotechnical Site Characterisation Using Limited Data* by Xiao-Hui Qi.
+Companion code for the book *Probabilistic Geotechnical Site Characterisation Using Limited Data* by Xiaohui Qi.
 
 This repository contains the Python code and data for Chapter 2 of the book. The chapter estimates the autocorrelation distances of a soil property by maximum likelihood when data are limited, designs borehole layouts that make both distances estimable, and rescues a collapsed horizontal estimate with a resampling method.
 
